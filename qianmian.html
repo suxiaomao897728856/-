@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>千面律所 · 云端协同平台</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* 完整样式与之前相同，此处省略避免重复，实际使用时保留全部样式 */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #F5F7FC; color: #1E293B; }
+        .login-container {
+            max-width: 420px;
+            margin: 80px auto;
+            background: white;
+            border-radius: 32px;
+            padding: 40px 32px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        .login-container h2 { font-size: 1.8rem; margin-bottom: 8px; }
+        .sub { color: #5B6E8C; margin-bottom: 28px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 8px; color: #334155; }
+        .form-group input { width: 100%; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 28px; outline: none; }
+        .captcha-row { display: flex; gap: 12px; }
+        .captcha-row input { flex: 1; }
+        .captcha-row button { background: #3B82F6; border: none; padding: 0 20px; border-radius: 40px; color: white; font-weight: 600; cursor: pointer; }
+        .captcha-row button:disabled { background: #94A3B8; cursor: not-allowed; }
+        .btn-login { width: 100%; background: #3B82F6; border: none; padding: 12px; border-radius: 40px; color: white; font-weight: 700; margin-top: 8px; cursor: pointer; }
+        .message { margin-top: 16px; padding: 10px; border-radius: 24px; text-align: center; font-size: 0.85rem; }
+        .error-msg { background: #FEF2F2; color: #B91C1C; }
+        .success-msg { background: #E0F2FE; color: #075985; }
+        .copyright {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #94A3B8;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid #E9EEF3;
+        }
+        .signature {
+            position: absolute;
+            bottom: 12px;
+            right: 16px;
+            font-size: 0.65rem;
+            color: #CBD5E1;
+            user-select: none;
+        }
+        .app-layout { display: flex; min-height: 100vh; }
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #0F172A 0%, #111827 100%);
+            color: #E2E8F0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 10;
+        }
+        .logo-area { padding: 28px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .logo { display: flex; align-items: center; gap: 12px; font-size: 1.6rem; font-weight: 700; }
+        .logo-icon { background: #3B82F6; width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+        .logo-text { background: linear-gradient(135deg, #FFFFFF 0%, #A5F3FC 100%); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 24px;
+            margin: 4px 16px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #CBD5E1;
+        }
+        .nav-item.active, .nav-item:hover { background: rgba(59,130,246,0.2); color: white; border-left: 3px solid #3B82F6; }
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 24px 32px;
+            width: calc(100% - 280px);
+        }
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .page-title h1 { font-size: 1.8rem; font-weight: 700; }
+        .page-title p { color: #5B6E8C; font-size: 0.9rem; margin-top: 4px; }
+        .user-profile {
+            background: white;
+            padding: 8px 20px;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+            border: 1px solid #E9EEF3;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 28px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px;
+            border: 1px solid #EDF2F7;
+        }
+        .stat-number { font-size: 2.2rem; font-weight: 800; color: #0F172A; }
+        .filter-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+        .search-input, .status-filter, .category-filter, .date-filter, .responsible-filter {
+            background: white;
+            border: 1px solid #E2E8F0;
+            padding: 10px 16px;
+            border-radius: 40px;
+            outline: none;
+        }
+        .date-range { display: flex; gap: 8px; align-items: center; }
+        .btn-primary {
+            background: #3B82F6;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #CBD5E1;
+            padding: 8px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+        }
+        .btn-small {
+            padding: 4px 12px;
+            font-size: 0.7rem;
+            border-radius: 20px;
+        }
+        .table-wrapper {
+            background: white;
+            border-radius: 28px;
+            overflow-x: auto;
+            border: 1px solid #EDF2F7;
+        }
+        .case-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+        .case-table th, .case-table td {
+            padding: 14px 16px;
+            text-align: left;
+            border-bottom: 1px solid #F0F4F9;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .badge-new { background: #EFF6FF; color: #1E40AF; }
+        .badge-contact { background: #FFF7ED; color: #9A3412; }
+        .badge-evaluate { background: #F3E8FF; color: #6B21A5; }
+        .badge-entrusted { background: #E0F2FE; color: #075985; }
+        .badge-closed { background: #F1F5F9; color: #475569; }
+        .badge-pending { background: #FEF3C7; color: #B45309; }
+        .badge-done { background: #D1FAE5; color: #065F46; }
+        .priority-high { background: #FEF2F2; color: #B91C1C; padding: 2px 8px; border-radius: 30px; display: inline-block; }
+        .priority-mid { background: #FFF7ED; color: #B45309; padding: 2px 8px; border-radius: 30px; }
+        .priority-low { background: #F0FDF4; color: #15803D; padding: 2px 8px; border-radius: 30px; }
+        .action-icons i {
+            margin: 0 6px;
+            cursor: pointer;
+            color: #94A3B8;
+            transition: 0.2s;
+        }
+        .action-icons i:hover { color: #3B82F6; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            width: 650px;
+            max-width: 90%;
+            border-radius: 32px;
+            padding: 28px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { font-size: 0.8rem; margin-bottom: 6px; display: block; font-weight: 500; }
+        .form-group input, .form-group select { width: 100%; padding: 12px 14px; border-radius: 24px; border: 1px solid #CBD5E1; font-size: 0.9rem; }
+        .settings-section {
+            background: white;
+            border-radius: 28px;
+            padding: 28px;
+            margin-bottom: 28px;
+            border: 1px solid #EDF2F7;
+        }
+        .settings-section h3 { margin-bottom: 20px; font-weight: 600; }
+        .subcat-list { margin: 12px 0; padding-left: 20px; }
+        .subcat-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #E9EEF3; }
+        .header-item { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+        .workplace-stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+        .workplace-card {
+            flex: 1;
+            background: white;
+            border-radius: 28px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #EDF2F7;
+        }
+        .workplace-number {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #3B82F6;
+        }
+        .todo-item {
+            background: white;
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border-left: 4px solid #F59E0B;
+        }
+        .done-item {
+            border-left-color: #10B981;
+        }
+        .workplace-detail {
+            font-size: 0.8rem;
+            color: #5B6E8C;
+            margin-top: 6px;
+        }
+        .user-list-table th, .user-list-table td {
+            padding: 16px 12px;
+        }
+        @media (max-width: 800px) {
+            .main-content { margin-left: 0; padding: 20px; width: 100%; }
+            .sidebar { transform: translateX(-100%); position: fixed; }
+        }
+    </style>
+</head>
+<body>
+<div id="appRoot"></div>
+
+<script>
+    (function() {
+        // 检测是否为 file 协议
+        if (window.location.protocol === 'file:') {
+            alert('检测到您直接双击打开了 HTML 文件。\n\n由于浏览器安全限制，部分功能可能无法正常工作。\n\n推荐使用本地服务器打开：\n1. 安装 VS Code 并打开文件夹\n2. 安装 Live Server 插件\n3. 右键点击 HTML 文件 → Open with Live Server\n\n或者使用 Python 启动服务器：\n   python -m http.server 8000\n然后访问 http://localhost:8000/文件名.html');
+        }
+
+        // ==================== Supabase 配置（已填入您的密钥） ====================
+        const SUPABASE_URL = "https://nmufxfdvvzzobqunhcnk.supabase.co";
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5tdWZ4ZmR2dnp6b2JxdW5oY25rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0ODgzMzQsImV4cCI6MjA5MjA2NDMzNH0.l2fNJqT6NftDpoYGHKTi0MgZSyQb6HVOtgdxjpBKy38";
+        // ========================================================================
+
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        let currentUser = null;
+        let currentTab = "dashboard";
+        let statusChart = null;
+        let dashboardTimeRange = 'all';
+        let casesData = [];
+        let clientsData = [];
+        let categoriesData = { online: [], offline: [] };
+        let responsiblePersons = [];
+        let positions = [];
+        let casesHeaders = [];
+        let clientsHeaders = [];
+
+        // 加载所有数据
+        async function loadAllData() {
+            if (!currentUser) return;
+            await Promise.all([
+                (async () => { const { data } = await supabase.from('cases').select('*').order('id', { ascending: false }); if(data) casesData = data; })(),
+                (async () => { const { data } = await supabase.from('clients').select('*'); if(data) clientsData = data; })(),
+                (async () => { const { data } = await supabase.from('categories').select('*'); if(data) { categoriesData = { online: [], offline: [] }; data.forEach(row => { if(row.type === 'online') categoriesData.online = row.items; else if(row.type === 'offline') categoriesData.offline = row.items; }); } })(),
+                (async () => { const { data } = await supabase.from('responsible_persons').select('*'); if(data) responsiblePersons = data; })(),
+                (async () => { const { data } = await supabase.from('positions').select('*'); if(data) positions = data.map(p => p.name); })(),
+                (async () => { const { data } = await supabase.from('cases_headers').select('headers').limit(1); if(data && data[0]) casesHeaders = data[0].headers; })(),
+                (async () => { const { data } = await supabase.from('clients_headers').select('headers').limit(1); if(data && data[0]) clientsHeaders = data[0].headers; })()
+            ]);
+        }
+
+        async function saveCases(newCases) { await supabase.from('cases').upsert(newCases); await loadAllData(); renderMainApp(); }
+        async function saveClients(newClients) { await supabase.from('clients').upsert(newClients); await loadAllData(); renderMainApp(); }
+        async function saveCategories(online, offline) {
+            await supabase.from('categories').upsert({ type: 'online', items: online });
+            await supabase.from('categories').upsert({ type: 'offline', items: offline });
+            await loadAllData();
+        }
+        async function saveResponsiblePersons(list) { await supabase.from('responsible_persons').upsert(list); await loadAllData(); }
+        async function savePositions(list) { await supabase.from('positions').upsert(list.map(name => ({ name }))); await loadAllData(); }
+        async function saveCasesHeaders(headers) { await supabase.from('cases_headers').upsert({ id: 1, headers }); await loadAllData(); }
+        async function saveClientsHeaders(headers) { await supabase.from('clients_headers').upsert({ id: 1, headers }); await loadAllData(); }
+
+        async function loginWithPhone(phone, code) {
+            if (code !== "123456") return { error: { message: "验证码错误" } };
+            let { data: users, error } = await supabase.from('users').select('*').eq('phone', phone);
+            if (error) return { error };
+            let user = users?.[0];
+            if (!user) {
+                const newUser = { phone, name: phone, role: 'staff' };
+                const { data, error: insertError } = await supabase.from('users').insert(newUser).select();
+                if (insertError) return { error: insertError };
+                user = data[0];
+            }
+            if (phone === "15094548886" && user.role !== 'super_admin') {
+                await supabase.from('users').update({ role: 'super_admin' }).eq('phone', phone);
+                user.role = 'super_admin';
+            }
+            return { data: { user }, error: null };
+        }
+
+        function canEditConfig() { return currentUser && (currentUser.role === 'super_admin' || currentUser.role === 'admin'); }
+        function isSuperAdmin() { return currentUser && currentUser.phone === "15094548886"; }
+
+        function filterCasesByTimeRange(cases, range) {
+            const now = new Date(); now.setHours(0,0,0,0);
+            let startDate = null;
+            if (range === '7days') { startDate = new Date(now); startDate.setDate(now.getDate() - 7); }
+            else if (range === '30days') { startDate = new Date(now); startDate.setDate(now.getDate() - 30); }
+            else if (range === '3months') { startDate = new Date(now); startDate.setMonth(now.getMonth() - 3); }
+            else return cases;
+            return cases.filter(c => { if (!c.date) return false; return new Date(c.date) >= startDate; });
+        }
+
+        function renderCaseTable(headerId, bodyId, data) {
+            if (!casesHeaders.length) return;
+            const headers = casesHeaders.sort((a,b) => a.order - b.order);
+            const thead = document.getElementById(headerId);
+            const tbody = document.getElementById(bodyId);
+            if (!thead || !tbody) return;
+            thead.innerHTML = `<tr>${headers.filter(h => h.visible).map(h => `<th>${h.label}</th>`).join('')}<tr>`;
+            tbody.innerHTML = "";
+            data.forEach(c => {
+                const row = document.createElement('tr');
+                const categoryTypeLabel = c.category_type === 'online' ? '线上案件' : '本地案件';
+                const priorityHtml = c.priority === "高" ? `<span class="priority-high">高</span>` : (c.priority === "中" ? `<span class="priority-mid">中</span>` : `<span class="priority-low">低</span>`);
+                const statusClass = c.status === "新案源" ? "badge-new" : c.status === "接触中" ? "badge-contact" : c.status === "评估中" ? "badge-evaluate" : c.status === "已委托" ? "badge-entrusted" : "badge-closed";
+                const todoClass = c.todo === 'pending' ? 'badge-pending' : 'badge-done';
+                const todoText = c.todo === 'pending' ? '待办' : '已办';
+                const isClaimedByCurrent = c.responsible === currentUser.name;
+                const claimButton = `<button class="btn-outline btn-small claim-btn" data-id="${c.id}" ${isClaimedByCurrent ? 'disabled' : ''}>${isClaimedByCurrent ? '已认领' : '认领'}</button>`;
+                const actionButtons = `<div class="action-icons"><i class="fas fa-edit" onclick="editCaseById(${c.id})"></i><i class="fas fa-trash-alt" onclick="deleteCaseById(${c.id})"></i> ${claimButton}</div>`;
+                
+                const cellMap = {
+                    name: `<span class="editable-text" data-id="${c.id}" data-field="name">${escapeHtml(c.name)}</span>`,
+                    client: `<span class="editable-text" data-id="${c.id}" data-field="client">${escapeHtml(c.client || '')}</span>`,
+                    clientPhone: `<span class="editable-text" data-id="${c.id}" data-field="client_phone">${escapeHtml(c.client_phone || '')}</span>`,
+                    categoryTypeLabel: categoryTypeLabel,
+                    subCategory: `<span class="editable-text" data-id="${c.id}" data-field="sub_category">${escapeHtml(c.sub_category || '')}</span>`,
+                    source: `<span class="editable-text" data-id="${c.id}" data-field="source">${escapeHtml(c.source || '')}</span>`,
+                    status: `<span class="badge ${statusClass} status-badge" data-id="${c.id}" data-field="status" data-value="${c.status}">${c.status}</span>`,
+                    responsible: `<span class="editable-text" data-id="${c.id}" data-field="responsible">${escapeHtml(c.responsible || '未认领')}</span>`,
+                    priority: priorityHtml,
+                    date: `<span class="editable-text" data-id="${c.id}" data-field="date">${c.date || ''}</span>`,
+                    todoStatus: `<span class="badge ${todoClass} todo-badge" data-id="${c.id}" data-field="todo" data-value="${c.todo}">${todoText}</span>`,
+                    actions: actionButtons
+                };
+                headers.filter(h => h.visible).forEach(h => {
+                    const td = document.createElement('td');
+                    if (cellMap[h.key]) td.innerHTML = cellMap[h.key];
+                    else if (h.key.startsWith('custom_')) td.innerHTML = `<span class="editable-text custom-field" data-id="${c.id}" data-field="${h.key}">${escapeHtml(c.custom_fields?.[h.key] || '')}</span>`;
+                    else td.innerHTML = '';
+                    row.appendChild(td);
+                });
+                tbody.appendChild(row);
+            });
+            attachEditableEvents();
+        }
+
+        function attachEditableEvents() {
+            document.querySelectorAll('.editable-text').forEach(el => {
+                el.style.cursor = 'pointer';
+                el.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const id = parseInt(el.dataset.id);
+                    const field = el.dataset.field;
+                    const oldValue = el.innerText;
+                    let newValue = prompt(`编辑 ${field}`, oldValue);
+                    if (newValue !== null && newValue !== oldValue) {
+                        let cases = [...casesData];
+                        const idx = cases.findIndex(c => c.id === id);
+                        if (idx !== -1) {
+                            if (field.startsWith('custom_')) {
+                                if (!cases[idx].custom_fields) cases[idx].custom_fields = {};
+                                cases[idx].custom_fields[field] = newValue;
+                            } else {
+                                cases[idx][field] = newValue;
+                            }
+                            await saveCases(cases);
+                        }
+                    }
+                });
+            });
+            document.querySelectorAll('.status-badge').forEach(badge => {
+                badge.style.cursor = 'pointer';
+                badge.addEventListener('click', async (e) => {
+                    const id = parseInt(badge.dataset.id);
+                    const currentStatus = badge.dataset.value;
+                    const options = ["新案源", "接触中", "评估中", "已委托", "已关闭"];
+                    const select = document.createElement('select');
+                    options.forEach(opt => { const option = document.createElement('option'); option.value = opt; option.text = opt; if (opt === currentStatus) option.selected = true; select.appendChild(option); });
+                    select.style.position = 'absolute'; select.style.top = e.target.getBoundingClientRect().bottom + 'px'; select.style.left = e.target.getBoundingClientRect().left + 'px'; select.style.zIndex = '1000'; select.style.padding = '4px 8px'; select.style.borderRadius = '20px'; select.style.border = '1px solid #CBD5E1'; select.style.background = 'white';
+                    document.body.appendChild(select); select.focus();
+                    select.addEventListener('change', async () => {
+                        const newStatus = select.value;
+                        if (newStatus !== currentStatus) {
+                            let cases = [...casesData];
+                            const idx = cases.findIndex(c => c.id === id);
+                            if (idx !== -1) { cases[idx].status = newStatus; await saveCases(cases); }
+                        }
+                        select.remove();
+                    });
+                    select.addEventListener('blur', () => select.remove());
+                });
+            });
+            document.querySelectorAll('.todo-badge').forEach(badge => {
+                badge.style.cursor = 'pointer';
+                badge.addEventListener('click', async (e) => {
+                    const id = parseInt(badge.dataset.id);
+                    const currentTodo = badge.dataset.value;
+                    const options = ["pending", "done"];
+                    const labels = { pending: "待办", done: "已办" };
+                    const select = document.createElement('select');
+                    options.forEach(opt => { const option = document.createElement('option'); option.value = opt; option.text = labels[opt]; if (opt === currentTodo) option.selected = true; select.appendChild(option); });
+                    select.style.position = 'absolute'; select.style.top = e.target.getBoundingClientRect().bottom + 'px'; select.style.left = e.target.getBoundingClientRect().left + 'px'; select.style.zIndex = '1000'; select.style.padding = '4px 8px'; select.style.borderRadius = '20px'; select.style.border = '1px solid #CBD5E1'; select.style.background = 'white';
+                    document.body.appendChild(select); select.focus();
+                    select.addEventListener('change', async () => {
+                        const newTodo = select.value;
+                        if (newTodo !== currentTodo) {
+                            let cases = [...casesData];
+                            const idx = cases.findIndex(c => c.id === id);
+                            if (idx !== -1) { cases[idx].todo = newTodo; await saveCases(cases); }
+                        }
+                        select.remove();
+                    });
+                    select.addEventListener('blur', () => select.remove());
+                });
+            });
+            document.querySelectorAll('.claim-btn').forEach(btn => {
+                if (btn.disabled) return;
+                btn.addEventListener('click', async (e) => {
+                    const caseId = parseInt(btn.dataset.id);
+                    let cases = [...casesData];
+                    const idx = cases.findIndex(c => c.id === caseId);
+                    if (idx !== -1 && cases[idx].responsible !== currentUser.name) {
+                        cases[idx].responsible = currentUser.name;
+                        await saveCases(cases);
+                    }
+                });
+            });
+        }
+
+        function renderDashboard(container) {
+            const filtered = filterCasesByTimeRange(casesData, dashboardTimeRange);
+            const total = filtered.length;
+            const inProgress = filtered.filter(c => c.status !== "已委托" && c.status !== "已关闭").length;
+            const entrusted = filtered.filter(c => c.status === "已委托").length;
+            const conversion = total === 0 ? 0 : ((entrusted/total)*100).toFixed(1);
+            const statusCount = { "新案源":0, "接触中":0, "评估中":0, "已委托":0, "已关闭":0 };
+            filtered.forEach(c => { if(statusCount[c.status] !== undefined) statusCount[c.status]++; });
+            container.innerHTML = `
+                <div class="filter-bar" style="justify-content: flex-end;"><div class="filter-group"><span>时间筛选：</span><select id="dashboardTimeFilter" class="date-filter"><option value="all" ${dashboardTimeRange === 'all' ? 'selected' : ''}>全部时间</option><option value="7days" ${dashboardTimeRange === '7days' ? 'selected' : ''}>近7天</option><option value="30days" ${dashboardTimeRange === '30days' ? 'selected' : ''}>近30天</option><option value="3months" ${dashboardTimeRange === '3months' ? 'selected' : ''}>近3个月</option></select></div></div>
+                <div class="stats-grid"><div class="stat-card"><div class="stat-title">总案源</div><div class="stat-number">${total}</div></div><div class="stat-card"><div class="stat-title">进行中</div><div class="stat-number">${inProgress}</div></div><div class="stat-card"><div class="stat-title">委托转化率</div><div class="stat-number">${conversion}%</div></div></div>
+                <div class="filter-bar"><div style="flex:1"><canvas id="statusChart" width="400" height="200" style="max-height:240px; width:100%"></canvas></div><button class="btn-primary" id="addCaseBtn">+ 新建案源</button></div>
+                <div class="table-wrapper"><table class="case-table"><thead id="dashboardTableHeader"></thead><tbody id="dashboardTableBody"></tbody></table></div>
+            `;
+            const ctx = document.getElementById("statusChart").getContext("2d");
+            if (statusChart) statusChart.destroy();
+            statusChart = new Chart(ctx, { type: 'doughnut', data: { labels: Object.keys(statusCount), datasets: [{ data: Object.values(statusCount), backgroundColor: ['#3B82F6','#F59E0B','#8B5CF6','#10B981','#94A3B8'] }] } });
+            renderCaseTable("dashboardTableHeader", "dashboardTableBody", filtered);
+            document.getElementById("addCaseBtn").addEventListener("click", () => openCaseModal());
+            document.getElementById("dashboardTimeFilter").addEventListener("change", (e) => { dashboardTimeRange = e.target.value; renderDashboard(container); });
+        }
+
+        function renderCasesView(container) {
+            const allCases = casesData;
+            const categories = categoriesData;
+            const responsibleSet = new Set(); allCases.forEach(c => { if(c.responsible) responsibleSet.add(c.responsible); });
+            const responsibleOptions = Array.from(responsibleSet).sort();
+            container.innerHTML = `
+                <div class="filter-bar"><div class="filter-group"><input type="text" id="searchInput" class="search-input" placeholder="案源/客户"><select id="typeFilter" class="category-filter"><option value="all">全部类型</option><option value="online">线上案件</option><option value="offline">本地案件</option></select><select id="subcatFilter" class="category-filter"><option value="all">全部子类目</option></select><select id="statusFilter" class="status-filter"><option value="all">全部状态</option><option value="新案源">新案源</option><option value="接触中">接触中</option><option value="评估中">评估中</option><option value="已委托">已委托</option><option value="已关闭">已关闭</option></select><select id="responsibleFilter" class="responsible-filter"><option value="all">全部负责人</option>${responsibleOptions.map(r => `<option value="${r}">${r}</option>`).join('')}</select><select id="timeFilter" class="date-filter"><option value="all">全部时间</option><option value="today">今天</option><option value="yesterday">昨天</option><option value="week">近7天</option><option value="month">近30天</option><option value="year">近一年</option></select><div class="date-range"><input type="date" id="startDate" placeholder="开始日期"> 至 <input type="date" id="endDate" placeholder="结束日期"></div><button id="resetFilter" class="btn-outline">重置</button></div><div class="filter-group">${canEditConfig() ? `<button id="configCasesHeadersBtn" class="btn-outline"><i class="fas fa-cog"></i> 设置</button>` : ''}<button id="addCaseFromCases" class="btn-primary">+ 新建案源</button></div></div>
+                <div class="table-wrapper"><table class="case-table"><thead id="casesTableHeader"></thead><tbody id="allCasesBody"></tbody></table></div>
+            `;
+            let filtered = [...allCases];
+            function updateSubcatOptions() {
+                const type = document.getElementById("typeFilter").value;
+                let subcats = type === 'online' ? categories.online : type === 'offline' ? categories.offline : [...categories.online, ...categories.offline];
+                document.getElementById("subcatFilter").innerHTML = '<option value="all">全部子类目</option>' + subcats.map(sc => `<option value="${sc}">${sc}</option>`).join('');
+            }
+            function filterFn() {
+                const search = document.getElementById("searchInput").value.toLowerCase();
+                const type = document.getElementById("typeFilter").value;
+                const subcat = document.getElementById("subcatFilter").value;
+                const status = document.getElementById("statusFilter").value;
+                const responsible = document.getElementById("responsibleFilter").value;
+                const timeFilter = document.getElementById("timeFilter").value;
+                const start = document.getElementById("startDate").value;
+                const end = document.getElementById("endDate").value;
+                filtered = allCases.filter(c => {
+                    const matchSearch = c.name.toLowerCase().includes(search) || (c.client && c.client.toLowerCase().includes(search));
+                    const matchType = type === 'all' || c.category_type === type;
+                    const matchSubcat = subcat === 'all' || c.sub_category === subcat;
+                    const matchStatus = status === 'all' || c.status === status;
+                    const matchResponsible = responsible === 'all' || c.responsible === responsible;
+                    let matchDate = true;
+                    if (c.date) {
+                        const d = new Date(c.date);
+                        const today = new Date(); today.setHours(0,0,0,0);
+                        if (timeFilter === 'today') matchDate = d.toDateString() === today.toDateString();
+                        else if (timeFilter === 'yesterday') { const y = new Date(today); y.setDate(today.getDate()-1); matchDate = d.toDateString() === y.toDateString(); }
+                        else if (timeFilter === 'week') { const w = new Date(today); w.setDate(today.getDate()-7); matchDate = d >= w; }
+                        else if (timeFilter === 'month') { const m = new Date(today); m.setMonth(today.getMonth()-1); matchDate = d >= m; }
+                        else if (timeFilter === 'year') { const y = new Date(today); y.setFullYear(today.getFullYear()-1); matchDate = d >= y; }
+                        if (start) { const s = new Date(start); if (d < s) matchDate = false; }
+                        if (end) { const e = new Date(end); e.setHours(23,59,59,999); if (d > e) matchDate = false; }
+                    }
+                    return matchSearch && matchType && matchSubcat && matchStatus && matchResponsible && matchDate;
+                });
+                renderCaseTable("casesTableHeader", "allCasesBody", filtered);
+            }
+            document.getElementById("typeFilter").addEventListener("change", () => { updateSubcatOptions(); filterFn(); });
+            document.getElementById("subcatFilter").addEventListener("change", filterFn);
+            document.getElementById("statusFilter").addEventListener("change", filterFn);
+            document.getElementById("responsibleFilter").addEventListener("change", filterFn);
+            document.getElementById("timeFilter").addEventListener("change", filterFn);
+            document.getElementById("startDate").addEventListener("change", filterFn);
+            document.getElementById("endDate").addEventListener("change", filterFn);
+            document.getElementById("searchInput").addEventListener("input", filterFn);
+            document.getElementById("resetFilter").addEventListener("click", () => {
+                document.getElementById("searchInput").value = "";
+                document.getElementById("typeFilter").value = "all";
+                document.getElementById("statusFilter").value = "all";
+                document.getElementById("timeFilter").value = "all";
+                document.getElementById("responsibleFilter").value = "all";
+                document.getElementById("startDate").value = "";
+                document.getElementById("endDate").value = "";
+                updateSubcatOptions(); filterFn();
+            });
+            updateSubcatOptions();
+            filterFn();
+            document.getElementById("addCaseFromCases").addEventListener("click", () => openCaseModal());
+            if (canEditConfig()) document.getElementById("configCasesHeadersBtn").addEventListener("click", () => openTableHeadersModal('cases'));
+        }
+
+        function renderWorkplace(container) {
+            const myCases = casesData.filter(c => c.responsible === currentUser.name);
+            const todoList = myCases.filter(c => c.todo === 'pending');
+            const doneList = myCases.filter(c => c.todo === 'done');
+            container.innerHTML = `
+                <div class="workplace-stats"><div class="workplace-card"><div class="workplace-number">${todoList.length}</div><div>待办案件</div></div><div class="workplace-card"><div class="workplace-number">${doneList.length}</div><div>已办案件</div></div><div class="workplace-card"><div class="workplace-number">${myCases.length}</div><div>我负责的案件</div></div></div>
+                <div class="settings-section"><h3>📋 个人待办</h3><div id="todoListContainer">${todoList.length===0?'<p>暂无待办案件</p>':todoList.map(c=>`<div class="todo-item"><div><strong>${escapeHtml(c.name)}</strong></div><div class="workplace-detail">客户：${escapeHtml(c.client||'-')} | 手机：${escapeHtml(c.client_phone||'-')} | 类型：${c.category_type==='online'?'线上':'本地'} ${escapeHtml(c.sub_category||'')} | 状态：${c.status} | 优先级：${c.priority} | 创建：${c.date||'-'}</div><div><button class="btn-done btn-small" onclick="markTodoDirect(${c.id},'done')">标记已办</button></div></div>`).join('')}</div></div>
+                <div class="settings-section"><h3>✅ 个人已办</h3><div id="doneListContainer">${doneList.length===0?'<p>暂无已办案件</p>':doneList.map(c=>`<div class="todo-item done-item"><div><strong>${escapeHtml(c.name)}</strong></div><div class="workplace-detail">客户：${escapeHtml(c.client||'-')} | 手机：${escapeHtml(c.client_phone||'-')} | 类型：${c.category_type==='online'?'线上':'本地'} ${escapeHtml(c.sub_category||'')} | 状态：${c.status} | 优先级：${c.priority} | 创建：${c.date||'-'}</div><div><button class="btn-todo btn-small" onclick="markTodoDirect(${c.id},'pending')">重设待办</button></div></div>`).join('')}</div></div>
+            `;
+        }
+        window.markTodoDirect = async (caseId, newStatus) => {
+            let cases = [...casesData];
+            const idx = cases.findIndex(c => c.id === caseId);
+            if (idx !== -1) { cases[idx].todo = newStatus; await saveCases(cases); }
+        };
+
+        function renderClientsView(container) {
+            let clients = clientsData;
+            const allCases = casesData;
+            const responsibleSet = new Set(); allCases.forEach(c => { if(c.responsible) responsibleSet.add(c.responsible); });
+            const responsibleOptions = Array.from(responsibleSet).sort();
+            container.innerHTML = `
+                <div class="filter-bar"><div class="filter-group"><input type="text" id="clientSearch" class="search-input" placeholder="搜索客户名称"><select id="clientTypeFilter" class="category-filter"><option value="all">全部案件类型</option><option value="online">线上案件</option><option value="offline">本地案件</option></select><select id="clientStatusFilter" class="status-filter"><option value="all">全部案件状态</option><option value="新案源">新案源</option><option value="接触中">接触中</option><option value="评估中">评估中</option><option value="已委托">已委托</option><option value="已关闭">已关闭</option></select><select id="clientResponsibleFilter" class="responsible-filter"><option value="all">全部负责人</option>${responsibleOptions.map(r=>`<option value="${r}">${r}</option>`).join('')}</select><button id="resetClientFilter" class="btn-outline">重置筛选</button></div><div class="filter-group">${canEditConfig()?`<button id="configClientsHeadersBtn" class="btn-outline"><i class="fas fa-cog"></i> 设置</button>`:''}<button id="addClientBtn" class="btn-primary">+ 新建客户</button></div></div>
+                <div class="table-wrapper"><table class="case-table"><thead id="clientsTableHeader"></thead><tbody id="clientsBody"></tbody></table></div>
+            `;
+            function filterClients() {
+                const search = document.getElementById("clientSearch").value.toLowerCase();
+                const type = document.getElementById("clientTypeFilter").value;
+                const status = document.getElementById("clientStatusFilter").value;
+                const resp = document.getElementById("clientResponsibleFilter").value;
+                let filtered = clients.filter(cl => cl.name.toLowerCase().includes(search));
+                if (type !== 'all' || status !== 'all' || resp !== 'all') {
+                    filtered = filtered.filter(cl => {
+                        const related = allCases.filter(c => c.client === cl.name);
+                        if (related.length === 0) return false;
+                        return related.some(c => {
+                            const matchType = type === 'all' || c.category_type === type;
+                            const matchStatus = status === 'all' || c.status === status;
+                            const matchResp = resp === 'all' || c.responsible === resp;
+                            return matchType && matchStatus && matchResp;
+                        });
+                    });
+                }
+                renderClientsTable(filtered);
+            }
+            function renderClientsTable(data) {
+                const headers = clientsHeaders.sort((a,b) => a.order - b.order);
+                const thead = document.getElementById("clientsTableHeader");
+                const tbody = document.getElementById("clientsBody");
+                thead.innerHTML = `<td>${headers.filter(h=>h.visible).map(h=>`<th>${h.label}</th>`).join('')}</tr>`;
+                tbody.innerHTML = "";
+                data.forEach(cl => {
+                    const row = document.createElement('tr');
+                    const cellMap = {
+                        name: `<span class="editable-client" data-name="${cl.name}" data-field="name">${escapeHtml(cl.name)}</span>`,
+                        phone: `<span class="editable-client" data-name="${cl.name}" data-field="phone">${escapeHtml(cl.phone||'')}</span>`,
+                        email: `<span class="editable-client" data-name="${cl.name}" data-field="email">${escapeHtml(cl.email||'')}</span>`,
+                        company: `<span class="editable-client" data-name="${cl.name}" data-field="company">${escapeHtml(cl.company||'')}</span>`,
+                        actions: `<div class="action-icons"><i class="fas fa-edit" onclick="editClientById(${cl.id})"></i><i class="fas fa-trash-alt" onclick="deleteClientById(${cl.id})"></i></div>`
+                    };
+                    headers.filter(h=>h.visible).forEach(h=>{
+                        const td=document.createElement('td');
+                        td.innerHTML=cellMap[h.key]||'';
+                        row.appendChild(td);
+                    });
+                    tbody.appendChild(row);
+                });
+                document.querySelectorAll('.editable-client').forEach(el=>{
+                    el.style.cursor='pointer';
+                    el.addEventListener('click',async(e)=>{
+                        const name=el.dataset.name, field=el.dataset.field, old=el.innerText;
+                        const newVal=prompt(`编辑 ${field}`,old);
+                        if(newVal!==null && newVal!==old){
+                            let clients=[...clientsData];
+                            const idx=clients.findIndex(c=>c.name===name);
+                            if(idx!==-1){
+                                clients[idx][field]=newVal;
+                                await saveClients(clients);
+                                if(field==='name'){
+                                    let cases=[...casesData];
+                                    cases.forEach(c=>{if(c.client===name) c.client=newVal;});
+                                    await saveCases(cases);
+                                }else if(field==='phone'){
+                                    let cases=[...casesData];
+                                    cases.forEach(c=>{if(c.client===name) c.client_phone=newVal;});
+                                    await saveCases(cases);
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+            document.getElementById("clientSearch").addEventListener("input", filterClients);
+            document.getElementById("clientTypeFilter").addEventListener("change", filterClients);
+            document.getElementById("clientStatusFilter").addEventListener("change", filterClients);
+            document.getElementById("clientResponsibleFilter").addEventListener("change", filterClients);
+            document.getElementById("resetClientFilter").addEventListener("click",()=>{
+                document.getElementById("clientSearch").value="";
+                document.getElementById("clientTypeFilter").value="all";
+                document.getElementById("clientStatusFilter").value="all";
+                document.getElementById("clientResponsibleFilter").value="all";
+                filterClients();
+            });
+            document.getElementById("addClientBtn").addEventListener("click",()=>openClientModal());
+            filterClients();
+            if(canEditConfig()) document.getElementById("configClientsHeadersBtn").addEventListener("click",()=>openTableHeadersModal('clients'));
+        }
+
+        function openTableHeadersModal(type) {
+            const currentHeaders = type === 'cases' ? [...casesHeaders] : [...clientsHeaders];
+            const modalHtml = `<div id="headersModal" class="modal" style="display:flex"><div class="modal-content"><h3>编辑表头 (${type === 'cases' ? '案源' : '客户'})</h3><div id="headersList"></div><div class="form-group"><button id="addHeaderBtn" class="btn-outline">+ 添加新列</button></div><div class="modal-buttons"><button id="closeHeadersModal" class="btn-outline">取消</button><button id="saveHeadersBtn" class="btn-primary">保存</button></div></div></div>`;
+            document.body.insertAdjacentHTML("beforeend", modalHtml);
+            const container = document.getElementById("headersList");
+            function renderHeaders() {
+                container.innerHTML = '';
+                currentHeaders.sort((a,b)=>a.order-b.order).forEach((h,idx)=>{
+                    const div=document.createElement('div'); div.className='header-item';
+                    div.innerHTML=`<input type="text" value="${h.label}" data-idx="${idx}" class="header-label-input" style="width:150px; padding:8px 12px; border-radius:20px;"><input type="checkbox" ${h.visible?'checked':''} data-idx="${idx}" class="header-visible"> 显示<button class="btn-outline move-up" data-idx="${idx}" ${idx===0?'disabled':''}><i class="fas fa-arrow-up"></i></button><button class="btn-outline move-down" data-idx="${idx}" ${idx===currentHeaders.length-1?'disabled':''}><i class="fas fa-arrow-down"></i></button><button class="btn-outline delete-header" data-idx="${idx}" style="color:#DC2626;">删除</button>`;
+                    container.appendChild(div);
+                });
+            }
+            renderHeaders();
+            document.getElementById("addHeaderBtn").addEventListener("click",()=>{
+                const newKey=`custom_${Date.now()}`;
+                currentHeaders.push({ key: newKey, label: "新字段", visible: true, order: currentHeaders.length+1 });
+                renderHeaders();
+            });
+            document.getElementById("saveHeadersBtn").addEventListener("click",async()=>{
+                const newHeaders=[];
+                document.querySelectorAll('.header-item').forEach((item,newIdx)=>{
+                    const labelInput=item.querySelector('.header-label-input');
+                    const visibleCheck=item.querySelector('.header-visible');
+                    const oldIdx=parseInt(labelInput.dataset.idx);
+                    const original=currentHeaders[oldIdx];
+                    newHeaders.push({ key: original.key, label: labelInput.value, visible: visibleCheck.checked, order: newIdx+1 });
+                });
+                if(type==='cases') await saveCasesHeaders(newHeaders);
+                else await saveClientsHeaders(newHeaders);
+                document.getElementById("headersModal").remove();
+                renderMainApp();
+            });
+            document.getElementById("closeHeadersModal").addEventListener("click",()=>document.getElementById("headersModal").remove());
+            container.addEventListener('click',(e)=>{
+                const btn=e.target.closest('.move-up, .move-down, .delete-header');
+                if(!btn) return;
+                const idx=parseInt(btn.dataset.idx);
+                if(btn.classList.contains('move-up') && idx>0){
+                    [currentHeaders[idx-1],currentHeaders[idx]]=[currentHeaders[idx],currentHeaders[idx-1]];
+                    renderHeaders();
+                }else if(btn.classList.contains('move-down') && idx<currentHeaders.length-1){
+                    [currentHeaders[idx+1],currentHeaders[idx]]=[currentHeaders[idx],currentHeaders[idx+1]];
+                    renderHeaders();
+                }else if(btn.classList.contains('delete-header')){
+                    if(confirm('删除该列？')){ currentHeaders.splice(idx,1); renderHeaders(); }
+                }
+            });
+        }
+
+        function renderSettings(container) {
+            if (!canEditConfig()) { container.innerHTML = `<div class="settings-section"><p>您没有权限修改系统设置，请联系管理员（15094548886）。</p></div>`; return; }
+            let responsiblePersonsCopy = [...responsiblePersons];
+            const positionsCopy = [...positions];
+            supabase.from('users').select('*').then(({data}) => {
+                const users = data || [];
+                const userListHtml = users.map(user => `
+                    <tr>
+                        <td><input type="text" value="${escapeHtml(user.name)}" class="user-name-input" data-phone="${user.phone}" style="padding:8px 12px; border-radius:20px; border:1px solid #CBD5E1; width:140px;"></td>
+                        <td>${escapeHtml(user.phone)}</td>
+                        <td>${new Date(user.created_at).toLocaleDateString()}</td>
+                        <td>${user.role === 'super_admin' ? '超级管理员' : (user.role === 'admin' ? '管理员' : '员工')}</td>
+                        <td>${user.phone !== currentUser.phone ? `<button class="btn-outline del-user" data-phone="${user.phone}">删除</button>` : '当前账号'}</td>
+                    </tr>
+                `).join('');
+                document.getElementById("userManageBody").innerHTML = userListHtml;
+                document.querySelectorAll('.user-name-input').forEach(inp => {
+                    inp.addEventListener('change', async () => {
+                        const phone = inp.dataset.phone;
+                        const newName = inp.value;
+                        await supabase.from('users').update({ name: newName }).eq('phone', phone);
+                        await loadAllData();
+                        renderSettings(container);
+                    });
+                });
+                document.querySelectorAll('.del-user').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const phone = btn.dataset.phone;
+                        if(confirm('删除用户？')) {
+                            await supabase.from('users').delete().eq('phone', phone);
+                            await loadAllData();
+                            renderSettings(container);
+                        }
+                    });
+                });
+            });
+            container.innerHTML = `
+                <div class="settings-section"><h3>📂 案件分类管理</h3><div><strong>线上案件子类目</strong> <button id="addOnlineSubcat" class="btn-outline">+ 新增</button><div id="onlineSubcatList" class="subcat-list"></div></div><div style="margin-top:20px;"><strong>本地案件子类目</strong> <button id="addOfflineSubcat" class="btn-outline">+ 新增</button><div id="offlineSubcatList" class="subcat-list"></div></div></div>
+                <div class="settings-section"><h3>👥 负责人列表（按职位分组）</h3><div id="responsibleList"></div><button id="addResponsible" class="btn-outline">+ 添加负责人</button></div>
+                <div class="settings-section"><h3>🏢 职位管理</h3><div id="positionList" class="subcat-list"></div><button id="addPosition" class="btn-outline">+ 添加职位</button></div>
+                <div class="settings-section"><h3>👤 用户权限管理</h3><div class="table-wrapper"><table class="user-list-table"><thead><tr><th>姓名</th><th>手机号</th><th>注册时间</th><th>操作权限</th><th>操作</th></tr></thead><tbody id="userManageBody"></tbody></table></div></div>
+            `;
+            function renderSubcats(type, containerId) {
+                const list = type === 'online' ? categoriesData.online : categoriesData.offline;
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                list.forEach((cat, idx) => {
+                    const div = document.createElement('div'); div.className = 'subcat-item';
+                    div.innerHTML = `<span>${escapeHtml(cat)}</span><div><button class="btn-outline edit-subcat" data-type="${type}" data-index="${idx}" data-name="${cat}">编辑</button> <button class="btn-outline del-subcat" data-type="${type}" data-index="${idx}">删除</button></div>`;
+                    container.appendChild(div);
+                });
+            }
+            renderSubcats('online', 'onlineSubcatList');
+            renderSubcats('offline', 'offlineSubcatList');
+            const responsibleContainer = document.getElementById('responsibleList');
+            responsibleContainer.innerHTML = '';
+            const grouped = {};
+            responsiblePersonsCopy.forEach(p => { if(!grouped[p.position]) grouped[p.position]=[]; grouped[p.position].push(p); });
+            for(let pos of positionsCopy) {
+                if(grouped[pos]) {
+                    const groupDiv = document.createElement('div'); groupDiv.style.marginBottom='16px';
+                    groupDiv.innerHTML = `<div style="font-weight:600; margin-bottom:8px; background:#F1F5F9; padding:6px 12px; border-radius:20px;">${pos}</div>`;
+                    const listDiv = document.createElement('div'); listDiv.style.paddingLeft='12px';
+                    grouped[pos].forEach(p => {
+                        const itemDiv = document.createElement('div'); itemDiv.className='subcat-item';
+                        itemDiv.innerHTML = `<div style="display:flex; gap:12px; align-items:center; width:100%;"><span><strong>${escapeHtml(p.position)}</strong> ${escapeHtml(p.name)}</span><select class="resp-position" data-name="${p.name}" style="padding:6px 10px; border-radius:20px;">${positionsCopy.map(posOpt => `<option value="${posOpt}" ${p.position===posOpt?'selected':''}>${posOpt}</option>`).join('')}</select><button class="btn-outline del-resp" data-name="${p.name}">删除</button></div>`;
+                        listDiv.appendChild(itemDiv);
+                    });
+                    groupDiv.appendChild(listDiv);
+                    responsibleContainer.appendChild(groupDiv);
+                }
+            }
+            const positionContainer = document.getElementById('positionList');
+            positionContainer.innerHTML = '';
+            positionsCopy.forEach((p, idx) => {
+                const div = document.createElement('div'); div.className = 'subcat-item';
+                div.innerHTML = `<span>${escapeHtml(p)}</span><div><button class="btn-outline edit-pos" data-index="${idx}" data-name="${p}">编辑</button> <button class="btn-outline del-pos" data-index="${idx}">删除</button></div>`;
+                positionContainer.appendChild(div);
+            });
+            document.getElementById('addOnlineSubcat').onclick = () => { let newCat = prompt('新增线上案件子类目名称'); if(newCat && newCat.trim()) { categoriesData.online.push(newCat.trim()); saveCategories(categoriesData.online, categoriesData.offline); renderSettings(container); } };
+            document.getElementById('addOfflineSubcat').onclick = () => { let newCat = prompt('新增本地案件子类目名称'); if(newCat && newCat.trim()) { categoriesData.offline.push(newCat.trim()); saveCategories(categoriesData.online, categoriesData.offline); renderSettings(container); } };
+            document.querySelectorAll('.edit-subcat').forEach(btn => { btn.onclick = () => { let type = btn.dataset.type, idx = btn.dataset.index, oldName = btn.dataset.name; let newName = prompt('编辑子类目名称', oldName); if(newName && newName.trim()) { if(type === 'online') categoriesData.online[idx] = newName.trim(); else categoriesData.offline[idx] = newName.trim(); saveCategories(categoriesData.online, categoriesData.offline); renderSettings(container); } }; });
+            document.querySelectorAll('.del-subcat').forEach(btn => { btn.onclick = () => { let type = btn.dataset.type, idx = btn.dataset.index; if(confirm('删除子类目？')) { if(type === 'online') categoriesData.online.splice(idx,1); else categoriesData.offline.splice(idx,1); saveCategories(categoriesData.online, categoriesData.offline); renderSettings(container); } }; });
+            document.getElementById('addResponsible').onclick = () => { let newName = prompt('新增负责人姓名'); if(newName && newName.trim()) { let defaultPos = positionsCopy[0] || '员工'; responsiblePersonsCopy.push({ name: newName.trim(), position: defaultPos }); saveResponsiblePersons(responsiblePersonsCopy); renderSettings(container); } };
+            document.getElementById('addPosition').onclick = () => { let newPos = prompt('新增职位'); if(newPos && newPos.trim()) { positionsCopy.push(newPos.trim()); savePositions(positionsCopy); renderSettings(container); } };
+            responsibleContainer.addEventListener('change', async (e) => {
+                if(e.target.classList.contains('resp-position')) {
+                    const name = e.target.dataset.name;
+                    const newPos = e.target.value;
+                    const idx = responsiblePersonsCopy.findIndex(p => p.name === name);
+                    if(idx !== -1) { responsiblePersonsCopy[idx].position = newPos; await saveResponsiblePersons(responsiblePersonsCopy); renderSettings(container); }
+                }
+            });
+            responsibleContainer.addEventListener('click', async (e) => {
+                if(e.target.classList.contains('del-resp')) {
+                    const name = e.target.dataset.name;
+                    if(confirm('删除负责人？')) { responsiblePersonsCopy = responsiblePersonsCopy.filter(p => p.name !== name); await saveResponsiblePersons(responsiblePersonsCopy); renderSettings(container); }
+                }
+            });
+            document.querySelectorAll('.edit-pos').forEach(btn => { btn.onclick = () => { let idx = btn.dataset.index, old = btn.dataset.name; let newName = prompt('编辑职位', old); if(newName && newName.trim()) { positionsCopy[idx] = newName.trim(); savePositions(positionsCopy); renderSettings(container); } }; });
+            document.querySelectorAll('.del-pos').forEach(btn => { btn.onclick = () => { let idx = btn.dataset.index; if(confirm('删除职位？')) { positionsCopy.splice(idx,1); savePositions(positionsCopy); renderSettings(container); } }; });
+        }
+
+        async function openCaseModal(editId=null) {
+            const existing = editId ? casesData.find(c=>c.id===editId) : null;
+            const modalHtml = `<div id="caseModal" class="modal" style="display:flex"><div class="modal-content"><h3>${editId?"编辑案源":"新建案源"}</h3><form id="caseForm"><input type="hidden" id="caseId" value="${editId||''}"><div class="form-group"><label>案源名称 *</label><input id="caseName" value="${existing?escapeHtml(existing.name):''}" required></div><div class="form-group"><label>客户名称</label><input id="clientName" value="${existing?escapeHtml(existing.client||''):''}"></div><div class="form-group"><label>客户手机号</label><input id="clientPhone" value="${existing?escapeHtml(existing.client_phone||''):''}"></div><div class="form-group"><label>案件类型</label><select id="categoryType"><option value="online" ${existing && existing.category_type==='online'?'selected':''}>线上案件</option><option value="offline" ${existing && existing.category_type==='offline'?'selected':''}>本地案件</option></select></div><div class="form-group"><label>子类目</label><select id="subCategory"></select></div><div class="form-group"><label>来源</label><select id="source"><option>网络咨询</option><option>推荐</option><option>广告</option><option>老客户</option><option>律所上门</option></select></div><div class="form-group"><label>状态</label><select id="status"><option>新案源</option><option>接触中</option><option>评估中</option><option>已委托</option><option>已关闭</option></select></div><div class="form-group"><label>负责人</label><select id="responsible"><option value="">未认领</option>${responsiblePersons.map(r=>`<option value="${r.name}" ${existing && existing.responsible===r.name?'selected':''}>${r.position} ${r.name}</option>`).join('')}</select></div><div class="form-group"><label>优先级</label><select id="priority"><option>高</option><option>中</option><option>低</option></select></div><div class="form-group"><label>创建日期</label><input type="date" id="date" value="${existing?existing.date:new Date().toISOString().slice(0,10)}"></div><div class="modal-buttons"><button type="button" id="closeModal" class="btn-outline">取消</button><button type="submit" class="btn-primary">保存</button></div></form></div></div>`;
+            document.body.insertAdjacentHTML("beforeend", modalHtml);
+            const typeSelect = document.getElementById("categoryType");
+            const subcatSelect = document.getElementById("subCategory");
+            function updateSubcatOptions() {
+                const type = typeSelect.value;
+                const subcats = type === 'online' ? categoriesData.online : categoriesData.offline;
+                subcatSelect.innerHTML = subcats.map(sc=>`<option value="${sc}" ${existing && existing.sub_category===sc?'selected':''}>${sc}</option>`).join('');
+                if(subcats.length===0) subcatSelect.innerHTML='<option disabled>请先在系统设置中添加子类目</option>';
+            }
+            typeSelect.addEventListener("change", updateSubcatOptions);
+            updateSubcatOptions();
+            if(existing){
+                document.getElementById("source").value = existing.source || "网络咨询";
+                document.getElementById("status").value = existing.status;
+                document.getElementById("priority").value = existing.priority;
+                document.getElementById("responsible").value = existing.responsible || "";
+            }
+            const modal = document.getElementById("caseModal");
+            const close = () => modal.remove();
+            document.getElementById("closeModal").addEventListener("click", close);
+            document.getElementById("caseForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const id = document.getElementById("caseId").value;
+                const newCase = {
+                    name: document.getElementById("caseName").value,
+                    client: document.getElementById("clientName").value,
+                    client_phone: document.getElementById("clientPhone").value,
+                    category_type: typeSelect.value,
+                    sub_category: subcatSelect.value,
+                    source: document.getElementById("source").value,
+                    status: document.getElementById("status").value,
+                    responsible: document.getElementById("responsible").value,
+                    priority: document.getElementById("priority").value,
+                    date: document.getElementById("date").value,
+                    todo: existing ? existing.todo : "pending"
+                };
+                let cases = [...casesData];
+                if(id){
+                    const idx = cases.findIndex(c=>c.id==id);
+                    if(idx!==-1) cases[idx] = { ...cases[idx], ...newCase };
+                } else {
+                    const newId = cases.length ? Math.max(...cases.map(c=>c.id))+1 : 1;
+                    cases.push({ id: newId, ...newCase });
+                }
+                await saveCases(cases);
+                close();
+            });
+        }
+
+        async function openClientModal(editClient=null) {
+            const modalHtml = `<div id="clientModal" class="modal" style="display:flex"><div class="modal-content"><h3>${editClient?"编辑客户":"新建客户"}</h3><form id="clientForm"><input type="hidden" id="clientId" value="${editClient?.id||''}"><div class="form-group"><label>客户名称 *</label><input id="clientNameInput" value="${editClient?escapeHtml(editClient.name):''}" required></div><div class="form-group"><label>电话</label><input id="phone" value="${editClient?escapeHtml(editClient.phone||''):''}"></div><div class="form-group"><label>邮箱</label><input id="email" value="${editClient?escapeHtml(editClient.email||''):''}"></div><div class="form-group"><label>公司</label><input id="company" value="${editClient?escapeHtml(editClient.company||''):''}"></div><div class="modal-buttons"><button type="button" id="closeClientModal" class="btn-outline">取消</button><button type="submit" class="btn-primary">保存</button></div></form></div></div>`;
+            document.body.insertAdjacentHTML("beforeend", modalHtml);
+            const modal = document.getElementById("clientModal");
+            const close = () => modal.remove();
+            document.getElementById("closeClientModal").addEventListener("click", close);
+            document.getElementById("clientForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const id = document.getElementById("clientId").value;
+                const data = { name: document.getElementById("clientNameInput").value, phone: document.getElementById("phone").value, email: document.getElementById("email").value, company: document.getElementById("company").value };
+                let clients = [...clientsData];
+                if(id){
+                    const idx = clients.findIndex(c=>c.id==id);
+                    if(idx!==-1) clients[idx] = { ...clients[idx], ...data };
+                } else {
+                    const newId = clients.length ? Math.max(...clients.map(c=>c.id))+1 : 1;
+                    clients.push({ id: newId, ...data });
+                }
+                await saveClients(clients);
+                let cases = [...casesData];
+                cases.forEach(c=>{ if(c.client === data.name) { c.client_phone = data.phone; } });
+                await saveCases(cases);
+                close();
+            });
+        }
+
+        window.editCaseById = (id) => openCaseModal(id);
+        window.deleteCaseById = async (id) => { if(confirm("删除案源？")) { let cases = casesData.filter(c=>c.id!==id); await saveCases(cases); } };
+        window.editClientById = (id) => { const c = clientsData.find(x=>x.id==id); if(c) openClientModal(c); };
+        window.deleteClientById = async (id) => { if(confirm("删除客户？")) { let clients = clientsData.filter(c=>c.id!==id); await saveClients(clients); } };
+        function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[m]); }
+
+        function renderLoginPage() {
+            const root = document.getElementById("appRoot");
+            root.innerHTML = `<div class="login-container"><h2>千面律所</h2><div class="sub">手机号验证码登录 · 云端协同</div><div class="form-group"><label>手机号</label><input type="tel" id="loginPhone" placeholder="11位手机号"></div><div class="form-group"><div class="captcha-row"><input type="text" id="smsCode" placeholder="验证码"><button id="getCodeBtn">获取验证码</button></div></div><button id="loginBtn" class="btn-login">登录 / 注册</button><div id="loginMessage" class="message" style="display:none;"></div><div class="copyright">此软件版权归千面律师事务所有</div><div class="signature">苏小毛</div></div>`;
+            let countdown=0, timer=null;
+            const getCodeBtn = document.getElementById("getCodeBtn"), phoneInput = document.getElementById("loginPhone"), codeInput = document.getElementById("smsCode"), loginBtn = document.getElementById("loginBtn"), msgDiv = document.getElementById("loginMessage");
+            function updateCountdown(){ if(countdown>0){ getCodeBtn.disabled=true; getCodeBtn.textContent=`${countdown}秒后重试`; }else{ getCodeBtn.disabled=false; getCodeBtn.textContent='获取验证码'; if(timer) clearInterval(timer); } }
+            function startCountdown(sec=60){ if(timer) clearInterval(timer); countdown=sec; updateCountdown(); timer=setInterval(()=>{ if(countdown<=1){ clearInterval(timer); timer=null; countdown=0; updateCountdown(); }else{ countdown--; updateCountdown(); } },1000); }
+            getCodeBtn.onclick = () => { const phone = phoneInput.value.trim(); if(!/^1[3-9]\d{9}$/.test(phone)){ showMsg("手机号无效","error"); return; } const captcha = Math.floor(100000+Math.random()*900000).toString(); alert(`【演示】验证码：${captcha}`); showMsg("验证码已发送（演示模式）","success"); startCountdown(60); };
+            loginBtn.onclick = async () => {
+                const phone = phoneInput.value.trim();
+                const code = codeInput.value.trim();
+                if(!/^1[3-9]\d{9}$/.test(phone)){ showMsg("手机号无效","error"); return; }
+                if(!code){ showMsg("请输入验证码","error"); return; }
+                if(code==="123456"){
+                    const result = await loginWithPhone(phone, code);
+                    if(result.error){ showMsg(result.error.message,"error"); return; }
+                    currentUser = result.data.user;
+                    await loadAllData();
+                    renderMainApp();
+                }else{ showMsg("验证码错误","error"); }
+            };
+            function showMsg(msg,type){ msgDiv.textContent=msg; msgDiv.className=`message ${type==='error'?'error-msg':'success-msg'}`; msgDiv.style.display='block'; setTimeout(()=>msgDiv.style.display='none',3000); }
+        }
+
+        function renderMainApp() {
+            const root = document.getElementById("appRoot");
+            const activeClass = (tab) => currentTab === tab ? "active" : "";
+            root.innerHTML = `
+                <div class="app-layout">
+                    <aside class="sidebar">
+                        <div class="logo-area"><div class="logo"><div class="logo-icon"><i class="fas fa-gavel"></i></div><span class="logo-text">千面律所</span></div><div style="font-size:0.7rem;">云端协同</div></div>
+                        <div class="nav-item ${activeClass('dashboard')}" data-tab="dashboard"><i class="fas fa-chart-line"></i> 案源仪表板</div>
+                        <div class="nav-item ${activeClass('cases')}" data-tab="cases"><i class="fas fa-folder-open"></i> 全部案件</div>
+                        <div class="nav-item ${activeClass('workplace')}" data-tab="workplace"><i class="fas fa-user-check"></i> 个人工作台</div>
+                        <div class="nav-item ${activeClass('clients')}" data-tab="clients"><i class="fas fa-user-friends"></i> 客户管理</div>
+                        <div class="nav-item ${activeClass('settings')}" data-tab="settings"><i class="fas fa-cog"></i> 系统设置</div>
+                    </aside>
+                    <main class="main-content">
+                        <div class="top-bar"><div class="page-title"><h1 id="pageTitle">案源仪表板</h1><p id="pageSub">${currentUser.role === 'super_admin' ? '超级管理员' : (currentUser.role === 'admin' ? '管理员' : '员工')}</p></div><div class="user-profile" id="logoutBtn"><i class="fas fa-user-circle"></i> <span>你好 ${currentUser.name}</span> <i class="fas fa-sign-out-alt"></i></div></div>
+                        <div id="dynamicContent"></div>
+                    </main>
+                </div>
+            `;
+            document.querySelectorAll(".nav-item").forEach(el => { el.addEventListener("click", () => { const tab = el.dataset.tab; if(tab) { currentTab = tab; renderMainApp(); } }); });
+            document.getElementById("logoutBtn").addEventListener("click", () => { currentUser = null; renderLoginPage(); });
+            const titleMap = { dashboard: "案源仪表板", cases: "全部案件", workplace: "个人工作台", clients: "客户管理", settings: "系统设置" };
+            document.getElementById("pageTitle").innerText = titleMap[currentTab];
+            const contentDiv = document.getElementById("dynamicContent");
+            if(currentTab === "dashboard") renderDashboard(contentDiv);
+            else if(currentTab === "cases") renderCasesView(contentDiv);
+            else if(currentTab === "workplace") renderWorkplace(contentDiv);
+            else if(currentTab === "clients") renderClientsView(contentDiv);
+            else if(currentTab === "settings") renderSettings(contentDiv);
+        }
+
+        renderLoginPage();
+    })();
+</script>
+</body>
+</html>
